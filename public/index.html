@@ -169,7 +169,7 @@
 
   <dialog id="mode-info-dialog" class="dialog"><div class="dialog-heading"><div><span class="eyebrow">OPERATION BRIEF</span><h2 id="mode-info-title">모드 안내</h2></div><button class="icon-button" data-close aria-label="모드 안내 닫기"><svg><use href="#i-close"/></svg></button></div><p id="mode-info-description" class="modal-description"></p><p id="mode-unavailable" class="mode-unavailable" role="status" hidden></p><p id="mode-account-note" class="compact-account-note" hidden></p><p class="deploy-note" id="deploy-note"><svg><use href="#i-shield"/></svg> 방 코드로 친구를 초대할 수 있어요</p><p id="practice-note" class="practice-note" hidden>실제 플레이어 없이 봇과 연습합니다. 판정은 이 브라우저의 공통 전투 시뮬레이션에서 처리됩니다.</p><div id="tutorial-recommendation" class="tutorial-recommendation" hidden><span>처음이라면 훈련장에서 먼저 익혀보세요.</span><button id="recommend-tutorial" type="button">튜토리얼 열기</button><button id="dismiss-tutorial" type="button">나중에</button></div><div class="modal-shortcuts"><button class="secondary-button" data-open="profile-dialog">프로필 / 계정</button><button class="secondary-button" data-open="network-dialog">서버 연결 안내</button><button class="secondary-button" data-open="briefing-dialog">선택한 전장 브리핑</button></div></dialog>
 
-  <dialog id="network-dialog" class="dialog"><div class="dialog-heading"><div><span class="eyebrow">CONNECTION CENTER</span><h2>서버 연결 안내</h2></div><button class="icon-button" data-close aria-label="서버 연결 안내 닫기"><svg><use href="#i-close"/></svg></button></div><p class="modal-description">튜토리얼·연습은 서버 없이 실행됩니다. 일반·랭크·사용자 대전은 프로필에서 온라인 로그인 후 이용하세요.</p><p id="peer-lan-guide" class="modal-description" hidden>브라우저 LAN은 방장이 초대 링크를 보내고 친구의 응답 코드를 붙여넣어 연결합니다. 방 목록은 자동 탐색하지 않으며, 방장 탭을 닫으면 방이 종료됩니다.</p><section id="lan-share-panel"><h3>같은 네트워크의 친구 초대</h3><p class="rooms-footnote">친구에게 이 LAN 주소를 공유하세요. 방 초대 링크는 방 대기실에서 복사할 수 있습니다.</p><button id="copy-lan" class="network-address" title="LAN 주소 복사"><span id="lan-address">서버 확인 중...</span><svg><use href="#i-copy"/></svg></button></section><form id="lan-connect-guide" class="lan-connect-guide" hidden><p>별도 LAN 서버를 쓸 때는 서버 컴퓨터에서 <code>npm start</code>를 실행하고, 같은 네트워크에서 해당 서버 주소를 여세요.</p><label for="lan-server-address">LAN 서버 접속 주소</label><input id="lan-server-address" type="url" placeholder="http://localhost:3000" required><button class="secondary-button" type="submit">로컬 LAN 서버 열기</button></form><div class="dialog-footer"><span>공개 WAN 서버는 HTTPS / WSS 구성이 필요합니다.</span><button class="primary-button small" data-close>확인</button></div></dialog>
+  <dialog id="network-dialog" class="dialog"><div class="dialog-heading"><div><span class="eyebrow">CONNECTION CENTER</span><h2>서버 연결 안내</h2></div><button class="icon-button" data-close aria-label="서버 연결 안내 닫기"><svg><use href="#i-close"/></svg></button></div><p class="modal-description">튜토리얼·연습은 서버 없이 실행됩니다. 일반·랭크·사용자 대전은 프로필에서 온라인 로그인 후 이용하세요.</p><p id="peer-lan-guide" class="modal-description" hidden>브라우저 LAN은 방장이 초대를 보내고 친구의 응답 링크를 같은 브라우저의 새 탭에서 열어 연결합니다. 방장 탭을 닫으면 방이 종료됩니다.</p><section id="lan-share-panel"><h3>같은 네트워크의 친구 초대</h3><p class="rooms-footnote">친구에게 이 LAN 주소를 공유하세요. 방 초대 링크는 방 대기실에서 복사할 수 있습니다.</p><button id="copy-lan" class="network-address" title="LAN 주소 복사"><span id="lan-address">서버 확인 중...</span><svg><use href="#i-copy"/></svg></button></section><form id="lan-connect-guide" class="lan-connect-guide" hidden><p>별도 LAN 서버를 쓸 때는 서버 컴퓨터에서 <code>npm start</code>를 실행하고, 같은 네트워크에서 해당 서버 주소를 여세요.</p><label for="lan-server-address">LAN 서버 접속 주소</label><input id="lan-server-address" type="url" placeholder="http://localhost:3000" required><button class="secondary-button" type="submit">로컬 LAN 서버 열기</button></form><div class="dialog-footer"><span>공개 WAN 서버는 HTTPS / WSS 구성이 필요합니다.</span><button class="primary-button small" data-close>확인</button></div></dialog>
 
   <dialog id="settings-dialog" class="dialog">
     <div class="dialog-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h2>플레이 설정</h2></div><button class="icon-button" data-close aria-label="설정 닫기"><svg><use href="#i-close"/></svg></button></div>
@@ -209,21 +209,14 @@
 
   <dialog id="peer-lan-dialog" class="dialog peer-lan-dialog">
     <div class="dialog-heading"><div><span class="eyebrow">BROWSER LAN / DIRECT CONNECTION</span><h2 id="peer-lan-title">LAN 친구 초대</h2></div><button class="icon-button" data-close aria-label="LAN 초대 닫기"><svg><use href="#i-close"/></svg></button></div>
-    <form id="peer-lan-host-form" hidden>
-      <label for="peer-lan-link">1. 친구에게 보낼 초대 링크 또는 코드</label>
-      <textarea id="peer-lan-link" rows="2" readonly></textarea>
-      <div class="peer-lan-actions"><button id="peer-lan-copy-link" class="secondary-button" type="button">초대 링크 복사</button><button id="peer-lan-copy-offer" class="secondary-button" type="button">초대 코드 복사</button><button id="peer-lan-new-invite" class="secondary-button" type="button">새 초대 만들기</button></div>
-      <label for="peer-lan-answer">2. 친구의 응답 코드</label>
-      <textarea id="peer-lan-answer" rows="2" maxlength="20000" spellcheck="false" autocomplete="off" required></textarea>
-      <button id="peer-lan-connect" class="primary-button" type="submit">응답 코드로 연결</button>
-    </form>
-    <form id="peer-lan-guest-form" hidden>
+    <div id="peer-lan-combat-invite" hidden></div>
+    <form id="peer-lan-guest-form" class="peer-lan-form" hidden>
       <label for="peer-lan-offer">초대 링크 또는 코드</label>
       <textarea id="peer-lan-offer" rows="2" maxlength="20000" spellcheck="false" autocomplete="off" required></textarea>
-      <button id="peer-lan-make-answer" class="primary-button" type="submit">응답 코드 만들기</button>
-      <div id="peer-lan-response-panel" hidden><label for="peer-lan-response">방장에게 보낼 응답 코드</label><textarea id="peer-lan-response" rows="2" readonly></textarea><button id="peer-lan-copy-answer" class="secondary-button" type="button">응답 코드 복사</button></div>
+      <button id="peer-lan-make-answer" class="primary-button" type="submit">응답 링크 만들기</button>
+      <div id="peer-lan-response-panel" class="peer-lan-fields" hidden><label for="peer-lan-response">방장에게 보낼 응답 링크</label><textarea id="peer-lan-response" rows="2" readonly></textarea><button id="peer-lan-copy-answer" class="secondary-button" type="button">응답 링크 복사</button></div>
+      <p id="peer-lan-guest-status" class="rooms-footnote" role="status"></p>
     </form>
-    <p id="peer-lan-status" class="rooms-footnote" role="status"></p>
     <div class="dialog-footer"><span>같은 LAN · 별도 서버 없음 · 방장이 나가면 종료</span><button class="secondary-button" data-close type="button">닫기</button></div>
   </dialog>
 
@@ -233,6 +226,21 @@
   <dialog id="room-lobby-dialog" class="dialog room-lobby-dialog" data-persistent>
     <div class="dialog-heading"><div><span class="eyebrow">OPERATION ROOM / TEAM ASSEMBLY</span><h2 id="room-lobby-title">출격 대기실</h2></div><strong id="room-lobby-code"></strong></div>
     <p id="room-lobby-meta" class="gallery-note"></p><p id="room-lobby-result" class="room-lobby-result" role="status" hidden></p>
+    <form id="room-lobby-map-form" class="room-lobby-map-form" hidden>
+      <label for="room-lobby-map">전장 변경</label><select id="room-lobby-map"></select><button id="room-lobby-map-apply" type="submit" class="secondary-button">전장 적용</button>
+    </form>
+    <section id="room-lobby-peer-invite" class="room-lan-invite" aria-labelledby="room-lobby-peer-title" hidden>
+      <h3 id="room-lobby-peer-title">이 방에 친구 초대</h3>
+      <div id="peer-lan-host-form" class="peer-lan-form">
+        <p id="peer-lan-host-status" class="rooms-footnote" role="status"></p>
+        <div id="peer-lan-exchange" class="peer-lan-fields" hidden>
+          <label for="peer-lan-link">친구에게 보낼 초대 링크 또는 코드</label>
+          <textarea id="peer-lan-link" rows="2" readonly></textarea>
+          <div class="peer-lan-actions"><button id="peer-lan-copy-offer" class="secondary-button" type="button">초대 코드 복사</button><button id="peer-lan-copy-link" class="secondary-button" type="button">초대 링크 복사</button></div>
+        </div>
+        <button id="peer-lan-new-invite" class="secondary-button" type="button">초대 코드 만들기</button>
+      </div>
+    </section>
     <section id="room-team-choice" class="room-team-choice" aria-label="입장할 팀 선택" hidden><div><strong id="room-team-choice-title">입장할 팀을 선택하세요</strong><p id="room-team-choice-note"></p></div><div class="room-team-buttons" role="group" aria-label="입장 팀"><button id="room-select-blue" type="button" data-team="blue" aria-pressed="false"><b>BLUE · 블루팀</b><span>이 팀으로 참가</span></button><button id="room-select-red" type="button" data-team="red" aria-pressed="false"><b>RED · 레드팀</b><span>이 팀으로 참가</span></button></div></section>
     <div id="room-lobby-roster" class="room-lobby-roster"></div>
     <div class="room-lobby-tools"><span class="rooms-footnote">방장이 각 AI 행에서 난이도를 변경할 수 있습니다.</span><button id="room-lobby-weapon" class="secondary-button">출격 무기 선택</button><button id="room-lobby-invite" class="secondary-button">초대 링크 복사</button></div>

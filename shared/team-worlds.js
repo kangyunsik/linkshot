@@ -8,7 +8,7 @@ function arena(config, obstacles, spawns) {
   const perimeter = [box('north', 0, -d / 2 - .5, w + 2, 1, 6, 'wall'), box('south', 0, d / 2 + .5, w + 2, 1, 6, 'wall'), box('west', -w / 2 - .5, 0, 1, d + 2, 6, 'wall'), box('east', w / 2 + .5, 0, 1, d + 2, 6, 'wall')];
   return Object.freeze({ ...config, terrain: true, image: `maps/${config.id}.svg`, previewImage: `maps/${config.id}.svg`, buildings: [], walkways: [], platforms: [], extraCover: [], coverWalls: [], obstacles: [...perimeter, ...obstacles], spawns });
 }
-function sideSpawns(x, zs = [-12, -6, 6, 12]) {
+function sideSpawns(x, zs = [-12, -6, 6, 12, -9, -3, 3, 9]) {
   return [-1, 1].flatMap((side) => zs.map((z, i) => ({ x: side * x, y: 0, z, yaw: side < 0 ? -Math.PI / 2 : Math.PI / 2, teamId: side < 0 ? 'blue' : 'red', spawnId: `team-${side}-${i}`, exitPath: [{ x: side * (x - 3), y: 0, z }] })));
 }
 const faultline = arena({ id: 'faultline', name: 'FAULTLINE', title: 'FAULTLINE', label: '폐광 채석장', width: 76, depth: 68, theme: 'quarry', tag: '팀전 전용 · 절벽/굴착 터널', gameTypes: ['teams'], navLayers: [0, 3], sky: '#777d79', ground: '#857862', wall: '#605d53', accent: '#d1a767', light: '#ffe0b1', description: '북쪽 절벽길과 중앙 채굴 분지, 앉아 통과하는 굴착 터널을 연결한 팀전 전용 채석장.' }, [
@@ -42,7 +42,7 @@ const sump = arena({ id: 'sump', name: 'SUMP', title: 'SUMP', label: '원형 지
     box(`maintenance-roof-${side}`, side * 8, -side * 22, 5, 7, .35, 'tunnel-roof', 1.25),
     box(`maintenance-screen-${side}`, side * 12, -side * 22, 1, 7, 2, 'support'),
   ]),
-], sideSpawns(31, [-8, -4, 4, 8]));
+], sideSpawns(31, [-8, -4, 4, 8, -6.7, -5.3, 5.3, 6.7]));
 
 const relay = arena({ id: 'relay', name: 'RELAY', title: 'RELAY', label: '순환 중계소', width: 72, depth: 64, theme: 'relay', tag: '이동 거점전 전용', gameTypes: ['hardpoint'], navLayers: [0, 2.4, 1.2], sky: '#52727b', ground: '#798981', wall: '#42626b', accent: '#76d9c3', light: '#e4f5df', description: '중앙 중계판과 북쪽 고지대, 남쪽 정비 데크를 45초마다 이동하며 점령하는 전용 전장.', hardpoints: [{ id: 'A', name: '중앙 중계판', x: 0, y: 0, z: 0, radius: 4.8 }, { id: 'B', name: '북쪽 안테나', x: 0, y: 2.4, z: -20, radius: 4.8 }, { id: 'C', name: '남쪽 정비 데크', x: 0, y: 1.2, z: 20, radius: 4.8 }] }, [
   deck('north-node', 0, -20, 20, 12, 2.4), deck('south-node', 0, 20, 20, 12, 1.2),

@@ -15,6 +15,15 @@
 #online-weapon-wrap { font-size: 12px; }#online-weapon-wrap label { display: block; margin-bottom: 8px; }#online-weapon-wrap select { width: 100%; padding: 12px; background: #152630; color: #e2efec; border: 1px solid #4b6874; }#online-weapon-wrap small { display: block; margin-top: 12px; color: #99bcb7; line-height: 1.8; }
 .room-lobby-dialog { width: min(1000px, calc(100vw - 32px)); background: linear-gradient(135deg,#1d2b35,#111c25); }.room-lobby-dialog .dialog-heading { align-items: center; }#room-lobby-code { font: 18px var(--mono); letter-spacing: 4px; color: #b4e7d4; }
 .room-lobby-roster { display: grid; grid-template-columns: 1fr; gap: 18px; }.room-lobby-roster[data-teams=true] { grid-template-columns: 1fr 1fr; }
+.room-lobby-map-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.room-lobby-map-form label { color: #bfd0d5; font-size: 11px; }
+.room-lobby-map-form select { width: min(240px, 100%); }
+.room-lobby-map-form button { min-height: 36px; }
+.scoreboard-card:has(tbody tr:nth-child(9)) { padding: 16px 22px; }
+.scoreboard-card:has(tbody tr:nth-child(9)) .scoreboard-heading { margin-bottom: 10px; }
+.scoreboard-card:has(tbody tr:nth-child(9)) .score-table td { padding-block: clamp(2px, .55vh, 6px); }
+.scoreboard-card:has(tbody tr:nth-child(9)) .player-rank-mark > img { width: 18px; height: 18px; }
+.scoreboard-card:has(tbody tr:nth-child(9)) > p { margin-top: 10px; }
 .roster-team { min-width: 0; border: 1px solid #617a8b66; padding: 12px; background: #0e1c2680; }.roster-team[data-team=blue] { border-top: 3px solid #79baff; }.roster-team[data-team=red] { border-top: 3px solid #ff817a; }
 .roster-team header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; font-size: 13px; }.roster-team[data-team=blue] header strong { color: #79baff; }.roster-team[data-team=red] header strong { color: #ff817a; }
 .roster-slot { display: flex; align-items: center; gap: 9px; padding: 12px; min-height: 62px; border: 1px solid #5a798738; background: #24394380; margin-bottom: 7px; }.roster-slot > div { min-width: 0; flex: 1; }.roster-slot b { display: block; overflow-wrap: anywhere; font-size: 11px; }.roster-slot small { display: block; margin-top: 6px; font-size: 9px; color: #9cbdc5; }.roster-slot[data-status=playing] { background: #25453788; border-color: #8ac5a455; }.roster-slot select { width: 85px; padding: 6px; font-size: 10px; }.roster-slot .secondary-button,.roster-team .secondary-button { min-height: 30px; padding: 6px 9px; font-size: 10px; }

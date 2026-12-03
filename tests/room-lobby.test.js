@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { LobbyRoom, roomLobbyAction } from '../server/room-lobby.js';
 import { RoomDirectory } from '../server/room-directory.js';
 import { getWeapon } from '../shared/catalog.js';
+import { getMap } from '../shared/world.js';
 
 function fixture(options = {}) {
   let now = 1000; const room = new LobbyRoom('LOBBY', { bots: 0, gameType: 'teams', clock: () => now, ...options });
@@ -35,8 +36,13 @@ test('late members cannot move, shoot, respawn or claim completion before explic
 test('lobby actions enforce ownership, loadout entitlement, capacity and wait-only team changes and preserve host migration', () => {
   const { room, host, guest } = fixture(); assert.throws(() => room.bot(guest.id, { teamId: 'red' }), /방장/); assert.throws(() => room.team(guest.id, host.id, 'red'), /자신|방장/);
   assert.throws(() => room.loadout(guest.id, { weaponId: 'm82' }), /보유/); room.loadout(guest.id, { weaponId: 'sniper' }); assert.equal(guest.nextWeaponId, 'sniper');
-  for (let i = 0; i < 6; i++) room.bot(host.id, { teamId: 'red' }); assert.throws(() => room.bot(host.id, { teamId: 'blue' }), /가득/);
-  room.removePlayer(host.id); assert.equal(room.hostId, guest.id); room.bot(guest.id, { id: [...room.players.values()].find((p) => p.isBot).id, remove: true }); assert.equal(room.players.size, 6);
+  for (let i = 0; i < 7; i++) room.bot(host.id, { teamId: 'red' });
+  assert.throws(() => room.team(host.id, null, 'red'), /최대 8명/);
+  assert.throws(() => room.bot(host.id, { teamId: 'red' }), /최대 8명/);
+  room.team(guest.id, null, 'red'); assert.equal(guest.teamConfirmed, true);
+  for (let i = 0; i < 7; i++) room.bot(host.id, { teamId: 'blue' });
+  assert.deepEqual(room.summary().teams, { blue: 8, red: 8 });
+  room.removePlayer(host.id); assert.equal(room.hostId, guest.id); room.bot(guest.id, { id: [...room.players.values()].find((p) => p.isBot).id, remove: true }); assert.equal(room.players.size, 14);
 });
 test('returning to a live room removes the combat body without resetting the round or giving waiting users death-only respawns', () => {
   const { room, host, guest, advance } = fixture(); guest.ready = true; room.start(host.id); const round = room.roundId, deadline = room.endsAt;
@@ -51,7 +57,7 @@ test('staging is opt-in for LAN/custom rooms and never changes legacy solo/LAN/r
 
 test('hosts edit each existing AI difficulty independently, including at full capacity, without adding another AI', () => {
   const { room, host, guest } = fixture();
-  for (let i = 0; i < 6; i++) room.bot(host.id, { teamId: 'red' });
+  for (const teamId of ['red', 'blue']) for (let i = 0; i < 7; i++) room.bot(host.id, { teamId });
   const bots = [...room.players.values()].filter((p) => p.isBot), before = room.players.size;
   roomLobbyAction(room, host.id, { type: 'room-bot', id: bots[0].id, difficulty: 'advanced' });
   roomLobbyAction(room, host.id, { type: 'room-bot', id: bots[1].id, difficulty: 'intermediate' });
@@ -61,6 +67,32 @@ test('hosts edit each existing AI difficulty independently, including at full ca
   assert.throws(() => room.bot(host.id, { id: bots[0].id, difficulty: '__proto__' }), /난이도/);
   assert.equal(bots[0].botDifficulty, 'advanced'); assert.equal(room.snapshot().players.find((p) => p.id === bots[1].id).botDifficulty, 'intermediate');
   guest.ready = true; room.start(host.id); assert.equal(bots[0].botDifficulty, 'advanced'); assert.throws(() => room.bot(host.id, { id: bots[0].id, difficulty: 'beginner' }), /경기 시작 전/);
+});
+
+test('the host can select a compatible map before and after a round, invalidating readiness for the old map', () => {
+  const { room, host, guest } = fixture({ mapId: 'foundry' });
+  const select = (id, mapId) => roomLobbyAction(room, id, { type: 'room-map', mapId });
+  const ready = (mapId) => roomLobbyAction(room, guest.id, { type: 'room-ready', mapId, ready: true });
+  ready('foundry');
+  assert.throws(() => select(guest.id, 'drydock'), /방장/);
+  assert.throws(() => select(host.id, 'bastion'), /이용할 수 없습니다/);
+  assert.throws(() => select(host.id, 'unknown'), /등록된/);
+  assert.equal(guest.ready, true);
+  select(host.id, 'drydock');
+  assert.equal(room.snapshot().room.mapId, 'drydock'); assert.equal(guest.ready, false); assert.equal(guest.teamConfirmed, true);
+  assert.throws(() => ready('foundry'), /전장이 변경/);
+  ready('drydock'); select(host.id, 'drydock'); assert.equal(guest.ready, true);
+  room.start(host.id); const firstRound = room.roundId;
+  assert.throws(() => select(host.id, 'longrail'), /진행 중/);
+  room.finish(); const result = room.result; ready('drydock');
+  select(host.id, 'longrail');
+  assert.equal(room.world, getMap('drydock')); assert.equal(room.snapshot().room.nextMapId, 'longrail');
+  assert.equal(room.summary().mapId, 'longrail');
+  assert.equal(room.result, result); assert.equal(room.roundId, firstRound); assert.equal(guest.ready, false);
+  ready('longrail'); room.start(host.id);
+  assert.equal(room.world, getMap('longrail')); assert.notEqual(room.roundId, firstRound);
+  assert.equal(room.snapshot().room.nextMapId, undefined);
+  assert.ok([...room.players.values()].every(player => player.spawnId.startsWith('longrail-')));
 });
 
 test('hosts can independently select highest and extreme AI, preserving both settings through match start and respawn', () => {

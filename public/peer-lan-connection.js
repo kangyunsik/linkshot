@@ -1,4 +1,5 @@
-import { LAN_HOST, lanCapacity } from '/shared/peer-lan-room.js';
+import { LAN_HOST } from '/shared/peer-lan-room.js';
+import { roomCapacity } from '/shared/simulation.js';
 import { encodeLanSignal, decodeLanSignal } from '/shared/peer-lan-signal.js';
 import { NETWORK_PROTOCOL } from '/shared/world.js';
 
@@ -102,7 +103,7 @@ export class PeerLanHostConnection extends EventTarget {
   constructor(options) {
     super();
     this.role = 'host'; this.readyState = 0; this.peers = new Map();
-    this.maxGuests = lanCapacity(options.gameType) - 1;
+    this.maxGuests = roomCapacity(options.gameType, 'lan') - 1;
     this.worker = new Worker(new URL('./peer-lan-worker.js', import.meta.url), { type: 'module' });
     this.worker.addEventListener('message', ({ data: { ids, data } }) => {
       if (data.type === 'hello') this.readyState = 1;
@@ -134,7 +135,7 @@ export class PeerLanHostConnection extends EventTarget {
     const id = crypto.randomUUID().replaceAll('-', ''), link = new PeerLink(MAX_INPUT);
     const peer = { id, link, seen: 0, count: 0, windowAt: 0, expiresAt: Date.now() + INVITE_TIME };
     this.peers.set(id, peer); this.pending = peer;
-    peer.expiry = setTimeout(() => link.close(), INVITE_TIME);
+    peer.expiry = setTimeout(() => this.expireInvite(peer), INVITE_TIME);
     link.addEventListener('open', () => { peer.seen = performance.now(); });
     link.addEventListener('close', () => {
       this.peers.delete(id); clearTimeout(peer.expiry);
@@ -154,12 +155,18 @@ export class PeerLanHostConnection extends EventTarget {
     return peer.offer;
   }
 
+  get hasPendingInvite() { return Boolean(this.pending); }
   cancelInvite() { this.pending?.link.close(); }
+
+  expireInvite(peer) {
+    if (this.pending !== peer) return;
+    peer.link.close(); this.dispatchEvent(new Event('invite-expired'));
+  }
 
   async acceptAnswer(text) {
     const answer = decodeLanSignal(text, 'answer'), peer = this.pending;
-    if (peer && Date.now() >= peer.expiresAt) peer.link.close();
-    if (!peer || this.pending !== peer || peer.id !== answer.id) throw new Error('이 초대의 응답 코드가 아니거나 초대가 만료되었습니다. 현재 링크로 다시 시도해 주세요.');
+    if (peer && Date.now() >= peer.expiresAt) this.expireInvite(peer);
+    if (!peer || this.pending !== peer || peer.id !== answer.id) throw new Error('이 초대의 응답 링크가 아니거나 초대가 만료되었습니다. 현재 초대를 확인해 주세요.');
     if (peer.accepting) throw new Error('이 응답을 이미 확인 중입니다.');
     peer.accepting = true;
     try {

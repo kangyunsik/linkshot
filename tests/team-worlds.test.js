@@ -6,6 +6,7 @@ import { movePlayer, EMPTY_INPUT, supportHeight, canStand } from '../shared/move
 import { horizontalOverlap, topHeight } from '../shared/terrain.js';
 import { findPath, canTraverse, followBotPath, steerBot } from '../shared/bot-navigation.js';
 import { Room } from '../shared/simulation.js';
+import { LobbyRoom } from '../shared/room-lobby.js';
 
 test('twelve maps contain exactly four rule-specific team maps; matchmaking and FFA retain the original eight', () => {
   assert.equal(MAPS.length, 12); assert.equal(MATCHMAKING_MAPS.length, 8);
@@ -22,6 +23,24 @@ test('all new spawns are supported, body-clear and explicitly assigned to the co
     const p = { ...point, grounded: true, vy: 0, weaponId: 'rifle' };
     assert.equal(supportHeight(p, world), point.y, `${world.id}/${point.spawnId}`); assert.equal(canStand(p, world), true, `${world.id}/${point.spawnId}`);
     assert.ok(['blue', 'red'].includes(point.teamId));
+  }
+});
+
+test('all team and hardpoint arenas deploy a full 8v8 lobby at separate usable spawn points', () => {
+  for (const world of MAPS) {
+    const gameType = supportsGameType(world, 'hardpoint') ? 'hardpoint' : 'teams';
+    if (!supportsGameType(world, gameType)) continue;
+    const room = new LobbyRoom('TEAM16', { mapId: world.id, gameType, bots: 0, random: () => .5 });
+    for (let i = 0; i < 16; i++) room.addPlayer(`p-${i}`, `PLAYER ${i}`, false, { teamId: i < 8 ? 'blue' : 'red' }).ready = true;
+    room.start(room.hostId);
+    assert.equal(new Set([...room.players.values()].map(player => player.spawnId)).size, 16, world.id);
+    for (const player of room.players.values()) {
+      const point = world.spawns.find(spawn => spawn.spawnId === player.spawnId);
+      assert.ok(point && canStand(player, world), `${world.id}/${player.spawnId}`);
+      const pose = { ...player };
+      for (let frame = 0; frame < 40; frame++) movePlayer(pose, { ...EMPTY_INPUT, forward: 1, yaw: point.yaw, walk: true }, 1 / 60, world);
+      assert.ok(Math.hypot(pose.x - point.x, pose.z - point.z) > 1.4, `${world.id}/${player.spawnId}`);
+    }
   }
 });
 

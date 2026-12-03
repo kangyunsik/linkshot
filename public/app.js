@@ -25,7 +25,7 @@ import { ProfileStore, PROFILE_KEY } from './profile.js';
 import { weaponMastery, suppressorUnlocked, SUPPRESSOR_LEVEL, SUPPRESSOR_KILLS } from '/shared/progression.js';
 import { OUTFITS, getOutfit, CHARACTERS, getCharacter } from '/shared/outfits.js';
 import { OperatorPreview } from './operator-model.js';
-import { BOT_DIFFICULTIES, getBotDifficulty } from '/shared/simulation.js';
+import { BOT_DIFFICULTIES, getBotDifficulty, roomCapacity } from '/shared/simulation.js';
 import { PLAY_MODES, getPlayMode, recordsLocalProgress } from './play-modes.js';
 import { TRAINING_WORLD } from '/shared/training-world.js';
 import { RANGE_WORLD, RANGE_DISTANCES } from '/shared/range-world.js';
@@ -54,7 +54,7 @@ const settings = {
   killAnnouncementOpacity: inRange(saved.killAnnouncementOpacity, 0, 100, defaults.killAnnouncementOpacity),
 };
 const SOLO = APP_MODE === 'solo';
-const BROWSER_LAN = SOLO && BROWSER_LAN_ENABLED && isSecureContext && typeof RTCPeerConnection === 'function';
+const BROWSER_LAN = SOLO && BROWSER_LAN_ENABLED && isSecureContext && typeof RTCPeerConnection === 'function' && typeof BroadcastChannel === 'function';
 const isPeerLan = (value = mode) => BROWSER_LAN && value === 'lan';
 let savedLoadout = {}; try { savedLoadout = JSON.parse(stored('sector07-loadout', '{}')) || {}; } catch { /* Use catalog defaults. */ }
 const loadout = { mapId: getMap(savedLoadout.mapId).id, weaponId: getWeapon(savedLoadout.weaponId).id, skinId: getSkin(savedLoadout.skinId).id };
@@ -173,7 +173,7 @@ function updateConnection(value) {
 
 function renderModeBrief() {
   const selected = getPlayMode(mode);
-  $('mode-info-title').textContent = `${selected.name} · 모드 안내`; $('mode-info-description').textContent = isPeerLan() ? '같은 LAN에서 초대 링크와 응답 코드로 연결합니다. 방장 브라우저에서 게임을 실행하므로 탭을 닫으면 종료됩니다.' : selected.description;
+  $('mode-info-title').textContent = `${selected.name} · 모드 안내`; $('mode-info-description').textContent = isPeerLan() ? 'LAN 방을 만든 뒤 초대를 보내고, 친구가 보낸 응답 링크를 열어 연결합니다. 방장 탭을 닫으면 방이 종료됩니다.' : selected.description;
   $('mode-service-status').textContent = usesOnlineServices() ? !onlineAvailable ? '온라인 연결 안내' : onlineUser ? '온라인 준비' : '로그인 안내' : mode === 'lan' ? isPeerLan() ? '브라우저 LAN 안내' : connected ? 'LAN 준비' : 'LAN 연결 안내' : '로컬 실행 · 안내';
 }
 
@@ -370,14 +370,18 @@ function handleRoomSession(data, resultPresented = false) {
       if (!game.roundReturnTimer) { const current = game; current.roundReturnTimer = setTimeout(() => { if (game === current && roomSession?.room.phase === 'ended') handleRoomSession(roomSession, true); }, 5000); }
       return;
     }
-    if (game) { game.dispose(); game = null; for (const id of ['pause-overlay', 'round-overlay', 'respawn-overlay', 'scoreboard-overlay']) $(id).hidden = true; }
-    $('lobby').hidden = false; $('game-shell').hidden = true; setBusy(false);
     const peer = transportKind === 'p2p', host = data.room.hostId === selfSessionId;
-    $('room-lobby-invite').hidden = peer && !host;
-    $('room-lobby-invite').textContent = peer ? '친구 초대' : '초대 링크 복사';
+    if (game) {
+      if (peer) void dialogs.close($('peer-lan-dialog'), true);
+      game.dispose(); game = null;
+      for (const id of ['pause-overlay', 'round-overlay', 'respawn-overlay', 'scoreboard-overlay']) $(id).hidden = true;
+    }
+    $('lobby').hidden = false; $('game-shell').hidden = true; setBusy(false);
+    $('room-lobby-invite').hidden = peer;
     $('room-lobby-leave').textContent = peer && host ? '방 닫기' : '방 나가기';
+    peerLanDialog.showInLobby(peer && host ? socket : null);
     roomLobby.update(data, selfSessionId, peer); dialogs.show($('room-lobby-dialog'));
-  } else if (!game) { dialogs.closeAll(); setBusy(true); void enterGame({ ...data, id: selfSessionId }); }
+  } else if (!game || game.world.id !== data.room.mapId) { dialogs.closeAll(); setBusy(true); void enterGame({ ...data, id: selfSessionId }); }
   else game.applySnapshot(data);
 }
 
@@ -460,13 +464,13 @@ function setMode(value) {
   $('mode-unavailable').textContent = usesOnlineServices() ? onlineAvailable ? 'Java/Spring Boot 연결됨 · 전투 노드 준비 중' : 'Java/Spring Boot 서버 미연결 · 프로필에서 상태를 확인하세요.' : 'LAN 서버 페이지에서 이용할 수 있습니다.';
   renderOnlineAccount(); renderOnlineQueue();
   $('lan-connect-guide').hidden = !SOLO; $('lan-share-panel').hidden = SOLO;
-  $('deploy-note').lastChild.textContent = peer ? ' 초대 링크와 응답 코드를 주고받으세요. 방장 탭이 닫히면 방도 종료됩니다.' : mode === 'lan' ? ' 방 코드로 친구를 초대할 수 있어요' : mode === 'tutorial' ? ' 약 3–5분 · 언제든 건너뛰기 / 다시 시작' : ' 튜토리얼·혼자 연습은 서버 없이 이용할 수 있어요';
+  $('deploy-note').lastChild.textContent = peer ? ' LAN 방을 만들고 친구에게 초대 링크를 보내세요.' : mode === 'lan' ? ' 방 코드로 친구를 초대할 수 있어요' : mode === 'tutorial' ? ' 약 3–5분 · 언제든 건너뛰기 / 다시 시작' : ' 튜토리얼·혼자 연습은 서버 없이 이용할 수 있어요';
   $('bot-description').textContent = mode === 'lan' ? '친구를 기다리는 동안 가볍게' : '함께 실력을 쌓아갈 연습 상대';
   const roomMode = mode === 'custom' || mode === 'lan' && (!SOLO || peer);
   $('join-section').hidden = !roomMode || peer; $('room-settings').hidden = !roomMode; $('room-browser-button').hidden = !roomMode; $('practice-note').hidden = mode !== 'practice';
   $('room-browser-button').textContent = peer ? '초대 링크·코드로 참가' : '방 목록 보기';
   $('room-password').closest('label').hidden = peer;
-  $('room-create-note').textContent = peer ? '초대로만 입장합니다. 방장 탭을 닫으면 모든 참가자의 방이 종료됩니다.' : '생성 후 대기실에서 사람과 AI를 구성하고 경기를 시작합니다.';
+  $('room-create-note').textContent = peer ? '대기실을 만들면 이 방의 초대 코드를 생성할 수 있습니다. 친구를 연결한 뒤 경기를 시작하세요.' : '생성 후 대기실에서 사람과 AI를 구성하고 경기를 시작합니다.';
   $('deployment-settings-button').hidden = mode !== 'practice'; $('online-loadout-button').hidden = !usesOnlineServices();
   $('range-start-button').hidden = mode !== 'practice';
   $('tutorial-recommendation').hidden = !['tutorial', 'practice'].includes(mode) || !!stored('linkshot-tutorial-v1', '');
@@ -700,7 +704,8 @@ async function fetchOnlineReceipt(id) {
 }
 
 function updateBots() {
-  const minimum = mode === 'practice' && selectedGameType() !== 'defense' ? 1 : 0, maximum = selectedGameType() === 'defense' ? 3 : RULES.maxPlayers - 1;
+  const gameType = selectedGameType();
+  const minimum = mode === 'practice' && gameType !== 'defense' ? 1 : 0, maximum = roomCapacity(gameType, mode) - 1;
   botCount = Math.max(minimum, Math.min(maximum, botCount));
   $('bot-count').textContent = botCount;
   $('bots-minus').disabled = botCount <= minimum; $('bots-plus').disabled = botCount >= maximum;
@@ -1102,13 +1107,12 @@ $('restart-button').addEventListener('click', () => send({ type: 'restart' }));
 $('copy-lan').addEventListener('click', () => copyText(lanUrl, 'LAN 주소를 복사했습니다. 같은 네트워크의 친구에게 공유하세요.'));
 $('copy-invite').addEventListener('click', () => {
   if (!game) return;
-  if (transportKind === 'p2p') { if (socket?.role === 'host') peerLanDialog.openHost(socket); return; }
+  if (transportKind === 'p2p') { if (socket?.role === 'host') peerLanDialog.openHost(socket, game.room.name); return; }
   const url = new URL(game.room.mode === 'custom' ? location.origin : lanUrl); url.searchParams.set(game.room.mode === 'custom' ? 'custom' : 'room', game.room.code);
   copyText(url.toString(), `초대 링크를 복사했습니다. 방 코드: ${game.room.code}`);
 });
 $('room-lobby-invite').addEventListener('click', () => {
-  if (!roomSession) return;
-  if (transportKind === 'p2p') { if (socket?.role === 'host') peerLanDialog.openHost(socket); return; }
+  if (!roomSession || transportKind === 'p2p') return;
   const url = new URL(roomSession.room.mode === 'custom' ? location.origin : lanUrl); url.searchParams.set(roomSession.room.mode === 'custom' ? 'custom' : 'room', roomSession.room.code); void copyText(url.toString(), `초대 링크를 복사했습니다. 방 코드: ${roomSession.room.code}`);
 });
 $('sound-button').addEventListener('click', async () => {

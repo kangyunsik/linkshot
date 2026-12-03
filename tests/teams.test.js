@@ -24,13 +24,14 @@ test('both teams have disjoint opposite-side spawn zones on all eight maps and r
 });
 
 test('team assignment and replacing a full bot roster keep both human and total teams balanced', () => {
-  const room = new Room('TEAMS', { bots: 7, gameType: 'teams' });
-  for (let i = 0; i < 8; i++) {
+  const room = new Room('TEAMS', { bots: 15, gameType: 'teams' });
+  for (let i = 0; i < 16; i++) {
     room.addPlayer(`human-${i}`, 'HUMAN'); const all = [...room.players.values()], humans = all.filter((p) => !p.isBot);
     const difference = (roster) => Math.abs(roster.filter((p) => p.teamId === 'blue').length - roster.filter((p) => p.teamId === 'red').length);
     assert.ok(difference(all) <= 1); assert.ok(difference(humans) <= 1);
   }
-  assert.equal(room.players.size, 8); assert.equal(room.summary().bots, 0);
+  assert.equal(room.players.size, 16); assert.equal(room.summary().bots, 0);
+  assert.deepEqual(room.summary().teams, { blue: 8, red: 8 });
 });
 
 test('allies stop bullets and knives without damage, blood, hit markers, scars or kills, including lag-rewound bodies', () => {

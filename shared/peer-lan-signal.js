@@ -3,7 +3,9 @@ import { NETWORK_PROTOCOL } from './world.js';
 const PREFIX = 'LSLAN1.';
 const MAX_SDP = 12_000;
 export const LAN_SIGNAL_LENGTH = 20_000;
-const INVALID = '유효한 LINKSHOT LAN 초대 링크 또는 응답 코드를 입력해 주세요.';
+export const LAN_ANSWER_FRAGMENT = 'lan-answer';
+export const lanAnswerChannelName = id => `linkshot-lan-answer:${id}`;
+const INVALID = '유효한 LINKSHOT LAN 초대 또는 응답 링크를 확인해 주세요.';
 const hostAddress = (address) => {
   if (/^[a-z0-9-]{1,63}\.local$/i.test(address) || address === '::1') return true;
   if (/^(?:f[cd][\da-f]{2}|fe[89ab][\da-f]):[\da-f:]+$/i.test(address)) {

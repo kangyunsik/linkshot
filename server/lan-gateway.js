@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { RoomDirectory } from './room-directory.js';
 import { roomLobbyAction } from './room-lobby.js';
-import { isTeamGame } from '../shared/game-types.js';
 import { NETWORK_PROTOCOL } from '../shared/world.js';
 import { isPrivateOnlineHost } from '../shared/online-network.js';
 import { highestRank } from '../shared/ranks.js';
@@ -75,7 +74,6 @@ export class LanGateway {
       if (client.socket.readyState !== WebSocket.OPEN) { this.directory.discardEmpty(next); return; }
       next.addPlayer(client.id, data.name, false, data);
       next.players.get(client.id).rankBadge = client.rankBadge || null;
-      if (next.staging && ['blue', 'red'].includes(data.teamId) && isTeamGame(next.gameType) && next.gameType !== 'defense') next.team(client.id, client.id, data.teamId);
       client.room = next.code;
       this.send(client.socket, { ...next.snapshot(false), type: 'joined', id: client.id, events: [], impacts: next.impactHistory() }); this.publishList();
     } finally { client.pending = false; }

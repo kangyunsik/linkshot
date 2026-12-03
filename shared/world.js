@@ -6,11 +6,12 @@ import { createRayIndex, indexedRayDistance } from './ray-index.js';
 import { applyArenaProfile } from './arena-profiles.js';
 import { addBasements, reserveBasements } from './basements.js';
 // Clients predict movement from the same static map as the server.
-export const NETWORK_PROTOCOL = 31;
+export const NETWORK_PROTOCOL = 32;
 export const BULLET_MARK_RULES = Object.freeze({ lifetimeMs: 60_000, fadeMs: 6000, maxMarks: 6144, historyLimit: 2048, cellScale: 40 });
 
+const teamCapacity = 8;
 export const RULES = Object.freeze({
-  tickRate: 60, snapshotRate: 20, maxPlayers: 8, roundSeconds: 300,
+  tickRate: 60, snapshotRate: 20, maxPlayers: teamCapacity * 2, maxTeamPlayers: teamCapacity, maxPracticePlayers: 8, roundSeconds: 300,
   fragLimit: 20, magazine: 30, reloadSeconds: 1.75, fireSeconds: 0.105,
   respawnSeconds: 3, protectionSeconds: 1.5, damage: 28, headDamage: 48,
   playerRadius: 0.34, playerHeight: 1.8, eyeHeight: 1.62,

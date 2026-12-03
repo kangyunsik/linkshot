@@ -143,16 +143,21 @@ test('LAN character identity persists through respawn and airborne packets canno
   room.spawn(p); assert.equal(p.characterId, 'female'); assert.equal(p.outfitId, 'runner'); assert.equal(p.vx, 0); assert.equal(p.vz, 0);
 });
 
-test('eight real LAN connections can join a full bot room; a ninth is rejected', async (t) => {
+test('sixteen real LAN connections fit a staged room with eight per team; a seventeenth is rejected', async (t) => {
   const app = createGameServer({ port: 0, host: '127.0.0.1', loop: false }); const info = await app.listen(); t.after(() => app.close());
   const base = `http://127.0.0.1:${info.port}`, clients = [];
   t.after(() => clients.forEach((c) => c.socket.terminate()));
   const host = await client(base); clients.push(host);
-  let response = message(host.socket, 'joined'); host.send({ type: 'create', bots: 7 }); const joined = await response;
-  assert.equal(joined.players.length, 8);
-  for (let i = 1; i < 8; i++) { const c = await client(base); clients.push(c); response = message(c.socket, 'joined'); c.send({ type: 'join', code: joined.room.code, name: `HUMAN ${i}` }); await response; }
-  const room = app.rooms.get(joined.room.code); assert.equal(room.summary().players, 8); assert.equal(room.summary().bots, 0);
-  const ninth = await client(base); clients.push(ninth); response = message(ninth.socket, 'error'); ninth.send({ type: 'join', code: joined.room.code }); assert.match((await response).message, /가득/);
+  let response = message(host.socket, 'joined');
+  host.send({ type: 'create', bots: 15, gameType: 'teams', staging: true, teamId: 'blue' }); const joined = await response;
+  assert.equal(joined.players.length, 16);
+  assert.equal(joined.players.find(player => player.id === joined.id).teamId, 'blue');
+  for (let i = 1; i < 16; i++) { const c = await client(base); clients.push(c); response = message(c.socket, 'joined'); c.send({ type: 'join', code: joined.room.code, name: `HUMAN ${i}` }); await response; }
+  const room = app.rooms.get(joined.room.code);
+  assert.equal(room.summary().players, 16); assert.equal(room.summary().bots, 0); assert.deepEqual(room.summary().teams, { blue: 8, red: 8 });
+  const extra = await client(base); clients.push(extra); response = message(extra.socket, 'error'); extra.send({ type: 'join', code: joined.room.code }); assert.match((await response).message, /가득/);
+  const listing = (await (await fetch(`${base}/api/info`)).json()).rooms[0];
+  assert.equal(listing.capacity, 16); assert.equal(listing.players, 16);
 });
 
 test('LAN loadout protocol rejects live changes and applies a dead selection on respawn', async (t) => {

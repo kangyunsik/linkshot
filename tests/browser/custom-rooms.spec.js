@@ -14,7 +14,10 @@ test('LAN room creation and password browser UI place teams on opposite sides, s
     const room = [...app.rooms.values()][0]; await expect(guest.locator('#room-lobby-action')).toBeDisabled(); await guest.locator('#room-select-red').click(); await expect.poll(() => [...room.players.values()].some((p) => p.id !== room.hostId && p.teamConfirmed)).toBe(true); app.broadcast(); await guest.locator('#room-lobby-action').click(); await expect.poll(() => [...room.players.values()].some((p) => p.ready)).toBe(true); app.broadcast(); await host.locator('#room-lobby-action').click(); await expect.poll(() => room.phase).toBe('active'); app.broadcast(); await expect(host.locator('#pause-overlay')).toBeVisible(); await expect(guest.locator('#pause-overlay')).toBeVisible();
     const [blue, red] = [...room.players.values()]; expect(blue.teamId).toBe('blue'); expect(red.teamId).toBe('red'); expect(blue.x).toBeLessThan(red.x); app.broadcast(); await expect(host.locator('#team-score-hud')).toBeVisible();
     room.applyDamage(blue, red, 100, false, {}, getWeapon('rifle'), Date.now()); app.broadcast(); await expect(host.locator('#room-lobby-result')).toContainText('블루팀 승리'); await expect(guest.locator('#room-lobby-result')).toContainText('블루팀 승리'); expect(room.teamScores.blue).toBe(1); await expect(guest.locator('#room-lobby-action')).toContainText('준비 완료');
+    await host.getByLabel('전장 변경').selectOption('faultline'); await host.getByRole('button', { name: '전장 적용' }).click();
+    await expect.poll(() => room.summary().mapId).toBe('faultline'); app.broadcast(); await expect(guest.locator('#room-lobby-meta')).toContainText('다음 전장: FAULTLINE');
     await guest.locator('#room-lobby-action').click(); await expect.poll(() => red.ready).toBe(true); app.broadcast(); await host.locator('#room-lobby-action').click(); await expect.poll(() => room.phase).toBe('active'); app.broadcast(); await expect(host.locator('#room-lobby-dialog')).toBeHidden(); await expect(host.locator('#team-score-blue')).toHaveText('0');
+    await expect(guest.locator('#hud-map-name')).toHaveText('FAULTLINE');
   } finally { await a.close(); await b.close(); await app.close(); }
 });
 

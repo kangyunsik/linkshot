@@ -147,11 +147,12 @@ test('FAMAS delivers exactly three rounds per press, finishes a released burst a
   room.setInput('a', input({ reload: true })); room.tick(1 / 60); assert.equal(p.burstLeft, 0); assert.ok(p.reloadUntil > now);
 });
 
-test('eight humans replace training bots, and a ninth cannot enter', () => {
-  const room = new Room('EIGHT', { bots: 7 }); assert.equal(room.players.size, 7);
-  for (let i = 0; i < 8; i++) room.addPlayer(`p-${i}`, `PLAYER ${i}`);
-  assert.equal(room.players.size, 8); assert.equal(room.summary().players, 8); assert.equal(room.summary().bots, 0); assert.equal(room.summary().capacity, 8);
-  assert.throws(() => room.addPlayer('ninth', 'NINTH'), /가득/);
+test('sixteen LAN humans replace the initial bots, and a seventeenth cannot enter', () => {
+  const room = new Room('LAN16', { bots: 15 }); assert.equal(room.players.size, 15);
+  for (let i = 0; i < 16; i++) room.addPlayer(`p-${i}`, `PLAYER ${i}`);
+  assert.equal(room.players.size, 16); assert.equal(room.summary().players, 16); assert.equal(room.summary().bots, 0); assert.equal(room.summary().capacity, 16);
+  assert.throws(() => room.addPlayer('extra', 'EXTRA'), /가득/);
+  assert.equal(new Room('SOLO8', { mode: 'practice', bots: 15 }).players.size, 7);
 });
 
 test('beginner preserves the current AI; all four higher levels improve reaction, aim and bursts without extra HP', () => {

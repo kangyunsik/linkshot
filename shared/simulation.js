@@ -4,7 +4,7 @@ import { WEAPONS, SKINS, getWeapon, getSkin, freshMagazines, damageAtDistance, s
 import { getOutfit, getCharacter, CHARACTERS } from './outfits.js';
 import { roundReward, normalizeWeaponKills, weaponMastery, normalizeSuppressedWeapons, suppressorUnlocked } from './progression.js';
 import { EQUIPMENT_RULES, nearestDroppedWeapon, settleDroppedWeapon } from './equipment.js';
-import { sameTeam, normalizeGameType, teamSpawnZones, balancedTeam, TEAM_NAMES } from './teams.js';
+import { sameTeam, normalizeGameType, teamSpawnZones, balancedTeam, TEAM_NAMES, TEAM_IDS } from './teams.js';
 import { findPath, canTraverse, followBotPath, steerBot, nearBotCover } from './bot-navigation.js';
 import { isTeamGame, isObjectiveGame, assertMapGameType } from './game-types.js';
 import { ObjectiveRound, objectiveOptions, OBJECTIVE_RULES } from './objectives.js';
@@ -19,6 +19,7 @@ const botId = () => globalThis.crypto?.randomUUID?.().slice(0, 8) || Math.random
 const nowMs = () => Date.now();
 const newRoundId = () => globalThis.crypto?.randomUUID?.() || `round-${nowMs().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
 export const cleanName = (name, limit = 16) => typeof name === 'string' ? [...name.replace(/[\p{C}<>]/gu, '').trim()].slice(0, limit).join('') || 'OPERATOR' : 'OPERATOR';
+export const roomCapacity = (gameType, mode) => gameType === 'defense' ? OBJECTIVE_RULES.defenders : mode === 'practice' ? RULES.maxPracticePlayers : RULES.maxPlayers;
 
 export const BOT_BEHAVIOR = Object.freeze({
   turnRadiansPerSecond: 1.1, pitchRadiansPerSecond: 0.85,
@@ -138,27 +139,37 @@ export class Room {
     this.lastActivity = this.startedAt;
     this.spawnUses = new Map(); this.droppedWeapons = new Map(); this.dropSerial = 0; this.impacts = new Map();
     Object.assign(this, objectiveOptions({ scoreLimit, waves })); this.objectives = isObjectiveGame(this.gameType) ? new ObjectiveRound(this) : null;
-    for (let i = 0; i < clamp(Math.floor(Number(bots) || 0), 0, this.gameType === 'defense' ? 3 : RULES.maxPlayers - 1); i++) this.addPlayer(`bot-${botId()}`, BOT_NAMES[i], true);
+    const count = clamp(Math.floor(Number(bots) || 0), 0, roomCapacity(this.gameType, this.mode) - 1);
+    for (let i = 0; i < count; i++) this.addPlayer(`bot-${botId()}`, BOT_NAMES[i] || `AI ${i + 1}`, true);
   }
 
-  addPlayer(id, name, isBot = false, loadout = {}) {
+  addPlayer(id, name, isBot = false, loadout = {}, preferredTeam) {
     if (this.players.has(id)) throw new Error('이미 이 방에 접속해 있습니다.');
-    const waveEnemy = isBot && loadout.defenseEnemy === true && this.gameType === 'defense';
-    if (this.gameType === 'defense' && !waveEnemy) {
-      const defenders = [...this.players.values()].filter((p) => p.teamId === 'blue');
-      if (defenders.length >= OBJECTIVE_RULES.defenders) { const replace = !isBot && defenders.find((p) => p.isBot); if (replace) this.players.delete(replace.id); else throw new Error('협동 방어전의 수비팀은 최대 4명입니다.'); }
-    }
-    if (this.gameType !== 'defense' && this.players.size >= RULES.maxPlayers) {
-      const team = isTeamGame(this.gameType) ? this.gameType === 'defense' ? 'blue' : balancedTeam(this.players.values()) : null;
-      const bot = [...this.players.values()].find((p) => p.isBot && (!team || p.teamId === team)) || [...this.players.values()].find((p) => p.isBot);
-      if (bot && !isBot) this.players.delete(bot.id);
-      else throw new Error('방이 가득 찼습니다.');
+    const defense = this.gameType === 'defense', teams = isTeamGame(this.gameType);
+    const waveEnemy = isBot && loadout.defenseEnemy === true && defense;
+    const requestedTeam = !defense && teams && TEAM_IDS.includes(preferredTeam) ? preferredTeam : null;
+    const roster = [...this.players.values()];
+    let teamId = defense ? waveEnemy ? 'red' : 'blue' : teams ? requestedTeam || balancedTeam(roster, !isBot) : null;
+    if (!waveEnemy) {
+      const full = defense ? roster.filter(player => player.teamId === 'blue').length >= OBJECTIVE_RULES.defenders : roster.length >= roomCapacity(this.gameType, this.mode);
+      const teamFull = teams && !defense && roster.filter(player => player.teamId === teamId).length >= RULES.maxTeamPlayers;
+      if (full || teamFull) {
+        const replacement = !isBot && (roster.find(player => player.isBot && player.teamId === teamId) ||
+          (!defense && !requestedTeam && !teamFull && roster.find(player => player.isBot)));
+        if (!replacement) {
+          if (defense) throw new Error(`협동 방어전의 수비팀은 최대 ${OBJECTIVE_RULES.defenders}명입니다.`);
+          if (teamFull && (!full || requestedTeam)) throw new Error(`${TEAM_NAMES[teamId]}은 최대 ${RULES.maxTeamPlayers}명입니다.`);
+          throw new Error('방이 가득 찼습니다.');
+        }
+        this.players.delete(replacement.id);
+        if (teams && !defense && !requestedTeam) teamId = balancedTeam(this.players.values(), !isBot);
+      }
     }
     const ownedWeapons = isBot ? WEAPONS.map(({ id }) => id) : normalizeOwnedWeapons(loadout.ownedWeapons);
     const requested = isBot && !isWeaponId(loadout.weaponId) ? WEAPONS[[...this.players.values()].filter((p) => p.isBot).length % WEAPONS.length].id : isWeaponId(loadout.weaponId) ? loadout.weaponId : 'rifle';
     const chosenWeapon = ownsWeapon({ ownedWeapons }, requested) ? requested : 'rifle';
     const player = {
-      id, name: cleanName(name, ['casual', 'ranked', 'custom'].includes(this.mode) ? 24 : 16), isBot, isWaveEnemy: waveEnemy, teamId: this.gameType === 'defense' ? waveEnemy ? 'red' : 'blue' : isTeamGame(this.gameType) ? balancedTeam(this.players.values(), !isBot) : null, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vy: 0,
+      id, name: cleanName(name, ['casual', 'ranked', 'custom'].includes(this.mode) ? 24 : 16), isBot, isWaveEnemy: waveEnemy, teamId, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vy: 0,
       hp: 100, ammo: RULES.magazine, kills: 0, deaths: 0, assists: 0, rankBadge: null, grounded: true, jumpHeld: false,
       reloadUntil: 0, respawnAt: 0, protectedUntil: 0, lastShot: 0, lastInput: this.clock(),
       input: { ...EMPTY_INPUT }, botPath: [], nextPathAt: 0,
@@ -665,7 +676,7 @@ export class Room {
 
   summary() {
     const humans = [...this.players.values()].filter((p) => !p.isBot);
-    return { code: this.code, mapId: this.world.id, gameType: this.gameType, botDifficulty: this.botDifficulty, fragLimit: this.fragLimit, scoreLimit: this.scoreLimit, waves: this.waves, roundSeconds: this.roundSeconds, name: this.roomName || humans.find((p) => p.id === this.hostId)?.name || 'OPERATOR', players: humans.length, bots: [...this.players.values()].filter((p) => p.isBot && !p.isWaveEnemy).length, capacity: this.gameType === 'defense' ? 4 : RULES.maxPlayers, phase: this.phase, teams: isTeamGame(this.gameType) ? Object.fromEntries(['blue', 'red'].map((team) => [team, [...this.players.values()].filter((p) => p.teamId === team).length])) : null };
+    return { code: this.code, mapId: this.world.id, gameType: this.gameType, botDifficulty: this.botDifficulty, fragLimit: this.fragLimit, scoreLimit: this.scoreLimit, waves: this.waves, roundSeconds: this.roundSeconds, name: this.roomName || humans.find((p) => p.id === this.hostId)?.name || 'OPERATOR', players: humans.length, bots: [...this.players.values()].filter((p) => p.isBot && !p.isWaveEnemy).length, capacity: roomCapacity(this.gameType, this.mode), phase: this.phase, teams: isTeamGame(this.gameType) ? Object.fromEntries(['blue', 'red'].map((team) => [team, [...this.players.values()].filter((p) => p.teamId === team).length])) : null };
   }
 
   impactHistory() { const now = this.clock(); return [...this.impacts.values()].filter((mark) => now - mark.at < BULLET_MARK_RULES.lifetimeMs).slice(-BULLET_MARK_RULES.historyLimit); }

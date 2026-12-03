@@ -1,9 +1,8 @@
 import { LobbyRoom, roomLobbyAction } from './room-lobby.js';
-import { isGameType, isTeamGame } from './game-types.js';
-import { NETWORK_PROTOCOL, RULES } from './world.js';
+import { isGameType } from './game-types.js';
+import { NETWORK_PROTOCOL } from './world.js';
 
 export const LAN_HOST = 'browser-lan-host';
-export const lanCapacity = (gameType) => gameType === 'defense' ? 4 : RULES.maxPlayers;
 const roomCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map(n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
 
 // One room per host tab. The bridge assigns the sender from the connection,
@@ -15,9 +14,8 @@ export class PeerLanRoom {
 
   enter(id, data) {
     const room = this.room;
-    const { weaponId, ownedWeapons, skinId, outfitId, characterId, weaponKills, suppressedWeapons, suppressor } = data;
-    room.addPlayer(id, data.name, false, { weaponId, ownedWeapons, skinId, outfitId, characterId, weaponKills, suppressedWeapons, suppressor });
-    if (isTeamGame(room.gameType) && room.gameType !== 'defense' && ['blue', 'red'].includes(data.teamId)) room.team(id, id, data.teamId);
+    const { weaponId, ownedWeapons, skinId, outfitId, characterId, weaponKills, suppressedWeapons, suppressor, teamId } = data;
+    room.addPlayer(id, data.name, false, { weaponId, ownedWeapons, skinId, outfitId, characterId, weaponKills, suppressedWeapons, suppressor, teamId });
     this.send([id], { ...room.snapshot(false), type: 'joined', id, events: [], impacts: room.impactHistory().slice(-128) });
   }
 
@@ -27,9 +25,9 @@ export class PeerLanRoom {
       if (data.type === 'ping' && Number.isFinite(data.sent)) { this.send([id], { type: 'pong', sent: data.sent }); return; }
       if (data.type === 'create') {
         if (id !== LAN_HOST || this.room) throw new Error('이 탭의 방장만 방을 만들 수 있습니다.');
-        const { bots, mapId, gameType, fragLimit, roundSeconds, scoreLimit, waves, roomName } = data;
+        const { bots, mapId, gameType, fragLimit, roundSeconds, scoreLimit, waves, roomName, teamId } = data;
         if (!isGameType(gameType)) throw new Error('지원하는 교전 방식을 선택해 주세요.');
-        this.room = new LobbyRoom(roomCode(), { mode: 'lan', clock: this.clock, bots, mapId, gameType, fragLimit, roundSeconds, scoreLimit, waves, roomName });
+        this.room = new LobbyRoom(roomCode(), { mode: 'lan', clock: this.clock, bots, mapId, gameType, fragLimit, roundSeconds, scoreLimit, waves, roomName, teamId });
         this.enter(id, data);
         return;
       }

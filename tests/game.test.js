@@ -91,8 +91,8 @@ test('match clock, host-only restart, host migration and bot replacement work', 
   now += 300001; room.tick(1 / 60); assert.equal(room.phase, 'ended');
   room.players.get('a').kills = 15; room.restart('a'); assert.equal(room.phase, 'active'); assert.equal(room.players.get('a').kills, 0);
   room.removePlayer('a'); assert.equal(room.hostId, 'b');
-  for (let i = 0; i < 5; i++) room.addPlayer(`human${i}`, `H${i}`);
-  assert.equal(room.players.size, 8); assert.equal([...room.players.values()].filter((p) => p.isBot).length, 2);
+  for (let i = 0; i < RULES.maxPlayers - 3; i++) room.addPlayer(`human${i}`, `H${i}`);
+  assert.equal(room.players.size, 16); assert.equal([...room.players.values()].filter((p) => p.isBot).length, 2);
 });
 
 test('navigation produces a path around solid cover rather than through it', () => {

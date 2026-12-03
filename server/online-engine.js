@@ -17,6 +17,7 @@ import { ratedBotBaseline, assignRatedBotDifficulties } from './rated-bots.js';
 const validId = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 const neutral = (player) => ({ ...EMPTY_INPUT, yaw: player.yaw, pitch: player.pitch, weaponId: player.weaponId });
 const send = (socket, data) => { if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < 512 * 1024) socket.send(JSON.stringify(data)); };
+const legacyRatedRosterLimit = 8;
 
 export class SpringEngineClient {
   constructor({ apiUrl = process.env.ONLINE_API_URL || 'http://127.0.0.1:8080', secret = process.env.ENGINE_SECRET, engineId = `engine-${randomUUID()}` } = {}) {
@@ -90,7 +91,7 @@ export function createOnlineEngine({ client = new SpringEngineClient(), host = p
     const pending = (async () => {
       const plan = await client.claim(id);
       if (closed) throw new Error('Engine stopped.');
-      if (plan.id !== id || !['CASUAL', 'RANKED'].includes(plan.mode) || !Array.isArray(plan.players) || !plan.players.length || plan.players.length + plan.bots > RULES.maxPlayers || !Number.isInteger(plan.bots) || plan.bots < 0 || plan.mode === 'RANKED' && (plan.players.length + plan.bots < 2 || plan.bots !== 0 && plan.rankedAiEnabled !== true) || !MAPS.some((map) => map.id === plan.mapId) || plan.players.some((player) => !validId(player.id)) || new Set(plan.players.map((player) => player.id)).size !== plan.players.length) throw new Error('Invalid authoritative match assignment.');
+      if (plan.id !== id || !['CASUAL', 'RANKED'].includes(plan.mode) || !Array.isArray(plan.players) || !plan.players.length || plan.players.length + plan.bots > legacyRatedRosterLimit || !Number.isInteger(plan.bots) || plan.bots < 0 || plan.mode === 'RANKED' && (plan.players.length + plan.bots < 2 || plan.bots !== 0 && plan.rankedAiEnabled !== true) || !MAPS.some((map) => map.id === plan.mapId) || plan.players.some((player) => !validId(player.id)) || new Set(plan.players.map((player) => player.id)).size !== plan.players.length) throw new Error('Invalid authoritative match assignment.');
       const average = Number.isInteger(plan.botRating) && plan.botRating >= 0 && plan.botRating <= 10_000 ? plan.botRating : plan.players.reduce((sum, player) => sum + player.casualRating, 0) / plan.players.length;
       const gameType = plan.gameType || 'ffa';
       if (plan.gameType && plan.players.length + plan.bots !== (gameType === 'teams' ? 6 : 4)) throw new Error('Invalid competitive roster size.');

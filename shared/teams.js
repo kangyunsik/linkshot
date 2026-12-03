@@ -1,3 +1,5 @@
+import { RULES } from './world.js';
+
 export const TEAM_IDS = Object.freeze(['blue', 'red']);
 export const TEAM_COLORS = Object.freeze({ blue: '#79baff', red: '#ff817a' });
 export const TEAM_NAMES = Object.freeze({ blue: '블루팀', red: '레드팀' });
@@ -15,8 +17,9 @@ export function teamSpawnZones(world) {
   const axis = world.width >= world.depth ? 'x' : 'z', extent = axis === 'x' ? world.width : world.depth;
   const sorted = [...world.spawns].sort((a, b) => a[axis] - b[axis]);
   const blue = sorted.filter((point) => point[axis] <= -extent * .2), red = sorted.filter((point) => point[axis] >= extent * .2);
-  const count = Math.max(1, Math.floor(sorted.length / 3));
-  const result = { axis, blue: blue.length ? blue : sorted.slice(0, count), red: red.length ? red : sorted.slice(-count) };
+  const minimum = Math.min(RULES.maxTeamPlayers, Math.floor(sorted.length / 2));
+  const fallback = Math.max(1, Math.floor(sorted.length / 3));
+  const result = { axis, blue: sorted.slice(0, Math.max(minimum, blue.length || fallback)), red: sorted.slice(-Math.max(minimum, red.length || fallback)) };
   zones.set(world, result); return result;
 }
 
