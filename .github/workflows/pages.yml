@@ -1,0 +1,49 @@
+name: Publish LINKSHOT Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Run ID of the private LINKSHOT build'
+        required: true
+        type: string
+
+permissions:
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'kangyunsik/linkshot' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Verify private build
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_PAGES_ARTIFACT_TOKEN }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          case "$BUILD_RUN_ID" in
+            ''|*[!0-9]*) echo 'Invalid build run ID' >&2; exit 1 ;;
+          esac
+          valid=$(gh api "repos/kangyunsik/linkshot-private/actions/runs/$BUILD_RUN_ID" \
+            --jq '.head_repository.full_name == "kangyunsik/linkshot-private" and .head_branch == "main" and (.path | split("@")[0]) == ".github/workflows/pages.yml"')
+          test "$valid" = true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          github-token: ${{ secrets.PRIVATE_PAGES_ARTIFACT_TOKEN }}
+          repository: kangyunsik/linkshot-private
+          run-id: ${{ inputs.build_run_id }}
+          name: linkshot-site
+          path: site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
